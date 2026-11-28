@@ -1510,6 +1510,24 @@ body.no-sidebar .content {
 .ctrl.disabled {
   opacity: 0.35;
 }
+/* Colour-button shortcut of a player control (see PlayerScreen.ctrl). */
+.ctrl.key-hint {
+  position: relative;
+}
+.ctrl.key-hint::after {
+  content: '';
+  position: absolute;
+  top: 0.45rem;
+  right: 1.6rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
+}
+.ctrl.key-hint-red::after { background: #e53935; }
+.ctrl.key-hint-green::after { background: #43a047; }
+.ctrl.key-hint-yellow::after { background: #fdd835; }
+.ctrl.key-hint-blue::after { background: #1e88e5; }
 .screen-viewer.show-info .viewer-info {
   background: linear-gradient(0deg, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.55) 60%, rgba(0, 0, 0, 0));
 }
