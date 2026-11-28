@@ -59,7 +59,7 @@ If you enjoy it, please consider [buying me a Ko-fi](https://ko-fi.com/pustal).
   - Plays the original file whenever the TV can decode it, so Stash doesn't have to transcode. Otherwise it uses an HLS transcode, and if a source fails it moves on to the next one automatically. Some files can't be seeked when played directly (an MP4 with its index at the end, an MKV without cues); when a jump or the resume point doesn't land, the player switches to a transcode that starts there.
   - Seek thumbnails come from Stash's sprite sheets.
   - Channel Up/Down jump a minute forward/back (presses add up, like Left/Right).
-  - When playing a list (Play all or Shuffle), **Previous** and **Next** in the controls move through it, the top shows the position ("3 of 20"), and the next scene starts by itself a few seconds after one ends.
+  - When playing a list (Play all or Shuffle), **Previous** and **Next** in the controls (or the Green and Blue buttons) move through it, the top shows the position ("3 of 20"), and the next scene starts by itself a few seconds after one ends.
   - Markers appear on the timeline and in the Markers list, which jumps to one. With editing on, the Markers menu also adds a marker at the current time and edits markers, including moving one, or its end, to the current time. Markers with an end time show as a band on the timeline.
   - Subtitles, and a manual Source picker.
   - With editing on, **Set cover** makes the frame on screen the scene's cover.
@@ -130,7 +130,7 @@ A service is needed because a web app can't keep a Stash login session (Stash's 
 With root access you don't need Developer Mode. Build the package with `npm run package`, then either register the TV with `npx ares-setup-device` using port `22`, user `root` and your SSH key (after that the `tv:*` scripts work), or install over SSH:
 
 ```sh
-scp out/org.stashwebos.app_1.2.1_all.ipk root@<TV_IP>:/tmp/stash.ipk
+scp out/org.stashwebos.app_1.2.2_all.ipk root@<TV_IP>:/tmp/stash.ipk
 ssh root@<TV_IP> "luna-send -i -f luna://com.webos.appInstallService/dev/install '{\"id\":\"com.ares.defaultName\",\"ipkUrl\":\"/tmp/stash.ipk\",\"subscribe\":true}'"
 ```
 
@@ -153,6 +153,9 @@ Use the arrow keys, Enter for OK, Escape or Backspace for Back, and Space for pl
 | Play / Pause / Stop | | As labelled | As labelled |
 | ⏪ / ⏩ | | Seek | Seek |
 | Channel up/down | | Forward/back 1 minute | Forward/back 1 minute |
+| Red | | Start over | Start over |
+| Green / Blue | | Previous/next video (when playing a list) | Previous/next video (when playing a list) |
+| Yellow | | Play/pause | Play/pause |
 
 Seek presses add up: tap Right three times and the player makes one jump when you stop. To jump to a marker, use the Markers button in the player's controls.
 
