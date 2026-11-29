@@ -8,6 +8,9 @@
  * - Up/Down: show the controls
  * - Play, Pause, Stop, Rewind, Fast-forward: as labelled
  * - Channel up/down: forward/back a minute (presses add up like Left/Right)
+ * - Colour buttons, left to right: Red start over, Green previous video,
+ *   Yellow play/pause, Blue next video (previous/next when playing a queue;
+ *   the matching control buttons carry a dot of that colour)
  * - Set cover (with editing on): the frame on screen becomes the scene's cover
  * - Markers button: jump to a marker, or (with editing on) add a marker at
  *   the current time and edit or delete markers (see ui/markerEditor.js)
@@ -117,10 +120,10 @@ export class PlayerScreen extends Screen {
     ]);
     this.timeNow = h('span', { class: 'time-now' }, '0:00');
     this.timeEnd = h('span', { class: 'time-end' }, '0:00');
-    this.playButton = this.ctrl('play', 'Play', () => this.togglePlay());
+    this.playButton = this.ctrl('play', 'Play', () => this.togglePlay(), 'yellow');
 
     this.controlsRow = h('div', { class: 'controls-row nav-group', 'data-no-memory': true }, [
-      this.ctrl('restart', 'Start over', () => this.seekTo(0)),
+      this.ctrl('restart', 'Start over', () => this.seekTo(0), 'red'),
       this.ctrl('back10', 'Back', () => this.seekBy(-getSettings().skipBack)),
       this.playButton,
       this.ctrl('fwd30', 'Forward', () => this.seekBy(getSettings().skipForward)),
@@ -129,8 +132,8 @@ export class PlayerScreen extends Screen {
       this.ctrl('stream', 'Source', () => this.pickSource()),
       canEdit() ? this.ctrl('image', 'Set cover', () => this.setCover()) : null,
       // Queue: both buttons, so the row keeps its layout (see queueCtrl).
-      this.queue && this.queue.length > 1 ? this.queueCtrl('prev', 'Previous', this.previousScene(), () => this.playPrevious()) : null,
-      this.queue && this.queue.length > 1 ? this.queueCtrl('next', 'Next', this.nextScene(), () => this.playNext()) : null,
+      this.queue && this.queue.length > 1 ? this.queueCtrl('prev', 'Previous', this.previousScene(), () => this.playPrevious(), 'green') : null,
+      this.queue && this.queue.length > 1 ? this.queueCtrl('next', 'Next', this.nextScene(), () => this.playNext(), 'blue') : null,
     ]);
     this.title = h('div', { class: 'player-title' }, sceneTitle(this.scene));
     this.sourceLabel = h('div', { class: 'player-source' });
@@ -176,9 +179,18 @@ export class PlayerScreen extends Screen {
     on('progress', () => this.drawBuffered());
   }
 
-  /** A control button with an icon and a label under it. */
-  ctrl(iconName, label, fn) {
-    return h('div', { class: 'ctrl focusable', onSelect: fn }, [icon(iconName), h('span', { class: 'ctrl-label' }, label)]);
+  /**
+   * A control button with an icon and a label under it.
+   * @param {string} iconName
+   * @param {string} label
+   * @param {Function} fn
+   * @param {'red'|'green'|'yellow'|'blue'} [colourKey]  the remote's colour
+   *   button that does the same; shown as a dot in that colour (drawn by CSS,
+   *   so the icon and label can still be swapped, e.g. Play ↔ Pause)
+   */
+  ctrl(iconName, label, fn, colourKey) {
+    const cls = `ctrl focusable${colourKey ? ` key-hint key-hint-${colourKey}` : ''}`;
+    return h('div', { class: cls, onSelect: fn }, [icon(iconName), h('span', { class: 'ctrl-label' }, label)]);
   }
 
   /**
@@ -188,9 +200,10 @@ export class PlayerScreen extends Screen {
    * @param {string} label
    * @param {Object|null} target  the scene it goes to
    * @param {Function} fn
+   * @param {'green'|'blue'} colourKey  the colour button that does the same
    */
-  queueCtrl(iconName, label, target, fn) {
-    const b = this.ctrl(iconName, label, () => { if (target) fn(); });
+  queueCtrl(iconName, label, target, fn, colourKey) {
+    const b = this.ctrl(iconName, label, () => { if (target) fn(); }, colourKey);
     if (!target) b.classList.add('disabled');
     return b;
   }
@@ -597,6 +610,24 @@ export class PlayerScreen extends Screen {
   }
 
   /**
+   * Green / Blue: the previous (-1) or next (+1) scene in the queue. Unlike
+   * the control buttons these keys work with the controls hidden, so when
+   * there is nowhere to go a short message says why instead.
+   * @param {number} direction  -1 previous, 1 next
+   */
+  skipQueued(direction) {
+    if (!this.queue || this.queue.length < 2) {
+      toast('Previous and Next work when playing a list (Play all or Shuffle).');
+      return;
+    }
+    if (!this.queue[this.queueIndex + direction]) {
+      toast(direction > 0 ? 'This is the last scene in the list.' : 'This is the first scene in the list.');
+      return;
+    }
+    this.playQueued(this.queueIndex + direction);
+  }
+
+  /**
    * Replaces this player with one for another scene in the queue. Progress
    * of this scene is saved by leaving the screen, as with Back.
    * @param {number} index
@@ -793,6 +824,19 @@ export class PlayerScreen extends Screen {
         return true;
       case KEY.CHANNEL_DOWN:
         this.nudge(-1, CHANNEL_SEEK_S);
+        return true;
+      // Colour buttons, in the remote's left-to-right order.
+      case KEY.RED:
+        this.seekTo(0);
+        return true;
+      case KEY.GREEN:
+        this.skipQueued(-1);
+        return true;
+      case KEY.YELLOW:
+        this.togglePlay();
+        return true;
+      case KEY.BLUE:
+        this.skipQueued(1);
         return true;
       default:
         break;
