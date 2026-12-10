@@ -1,6 +1,6 @@
 /**
  * webOS JS service entry point: exposes `login` on the luna bus as
- * luna://org.stashwebos.app.service/login
+ * luna://io.github.pustal.stashwebos.service/login
  *
  * Parameters: { serverUrl, username, password }
  * Response:   { returnValue: true, apiKey } or

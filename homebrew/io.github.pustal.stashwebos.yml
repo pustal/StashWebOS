@@ -1,5 +1,5 @@
 # Entry for the webOS Homebrew Channel (https://github.com/webosbrew/apps-repo).
-# To submit: fork that repository, copy this file to packages/org.stashwebos.app.yml
+# To submit: fork that repository, copy this file to packages/io.github.pustal.stashwebos.yml
 # and open a pull request. The manifest it points to is made by `npm run package`
 # (scripts/manifest.mjs) and is uploaded to each GitHub release with the .ipk.
 
@@ -8,7 +8,7 @@ title: Stash
 # Publicly accessible HTTPS link to the icon image itself (not a github.com/.../blob/ page)
 iconUri: https://raw.githubusercontent.com/pustal/StashWebOS/main/assets/icons/source/stash-logo.jpg
 # The manifest of the latest release
-manifestUrl: https://github.com/pustal/StashWebOS/releases/latest/download/org.stashwebos.app.manifest.json
+manifestUrl: https://github.com/pustal/StashWebOS/releases/latest/download/io.github.pustal.stashwebos.manifest.json
 category: multimedia
 # Open source
 pool: main

@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
  * Writes the Homebrew Channel manifest for the package built by
- * `npm run package`: out/org.stashwebos.app.manifest.json.
+ * `npm run package`: out/io.github.pustal.stashwebos.manifest.json.
  *
  * The webOS Homebrew Channel (https://github.com/webosbrew/apps-repo) reads
  * this file from the latest GitHub release to find the current version and
  * its .ipk. Upload both files to the same release:
  *
- *   out/org.stashwebos.app_<version>_all.ipk
- *   out/org.stashwebos.app.manifest.json
+ *   out/io.github.pustal.stashwebos_<version>_all.ipk
+ *   out/io.github.pustal.stashwebos.manifest.json
  *
  * The manifest lives at
- *   https://github.com/pustal/StashWebOS/releases/latest/download/org.stashwebos.app.manifest.json
+ *   https://github.com/pustal/StashWebOS/releases/latest/download/io.github.pustal.stashwebos.manifest.json
  * and `ipkUrl` is relative to it, so it always points at the .ipk of the same
  * release. `ipkHash` is the SHA-256 of that exact file: rebuild the package
  * and the manifest must be written again (`npm run package` does both).

@@ -12,7 +12,7 @@
  * session cookie (normally it does not; see services/login/stashLogin.js).
  */
 
-const SERVICE_URI = 'luna://org.stashwebos.app.service/login';
+const SERVICE_URI = 'luna://io.github.pustal.stashwebos.service/login';
 
 /** Error with a code: 'credentials', 'network', 'unsupported', 'service', ... */
 export class LoginError extends Error {

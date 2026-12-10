@@ -1,9 +1,9 @@
 {
-  "id": "org.stashwebos.app.service",
+  "id": "io.github.pustal.stashwebos.service",
   "description": "Stash for webOS sign-in helper",
   "services": [
     {
-      "name": "org.stashwebos.app.service",
+      "name": "io.github.pustal.stashwebos.service",
       "description": "Signs in to Stash with a username and password and returns its API key."
     }
   ]
