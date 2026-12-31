@@ -7,10 +7,14 @@
  * (services/login) logs in, reads the server's API key (creating one if the
  * server has none) and hands it back. The password is never stored.
  *
- * In a desktop browser there is no webOS service; a browser sign-in is
+ * In the Android wrapper the same steps run as native code (see host.js and
+ * android/.../StashLogin.kt), with the same answers as the webOS service.
+ *
+ * In a desktop browser there is neither; a browser sign-in is
  * attempted instead, which only works when the browser allows Stash's
  * session cookie (normally it does not; see services/login/stashLogin.js).
  */
+import { hostLogin, isAndroidHost } from '../host.js';
 
 const SERVICE_URI = 'luna://io.github.pustal.stashwebos.service/login';
 
@@ -61,9 +65,13 @@ function lunaCall(uri, params) {
   });
 }
 
-/** Sign-in through the bundled webOS service (on the TV). */
-async function viaService(serverUrl, username, password) {
-  const res = await lunaCall(SERVICE_URI, { serverUrl, username, password });
+/**
+ * Turns the sign-in helper's answer (the webOS service's or the Android
+ * wrapper's, which use the same format) into the API key or a LoginError.
+ * @param {Object} res  {returnValue, apiKey} or {returnValue: false, errorCode, errorText}
+ * @returns {string}
+ */
+function keyFromAnswer(res) {
   if (res.returnValue && res.apiKey) return res.apiKey;
   const code = res.errorCode || 'service';
   // errorCode -1 / errorText "Unknown method" etc. come from the bus itself.
@@ -71,6 +79,16 @@ async function viaService(serverUrl, username, password) {
     throw new LoginError('service', `The sign-in helper couldn't run (${res.errorText || code}). Use an API key instead.`);
   }
   throw new LoginError(code, res.errorText || 'Sign-in failed.');
+}
+
+/** Sign-in through the bundled webOS service (on the TV). */
+async function viaService(serverUrl, username, password) {
+  return keyFromAnswer(await lunaCall(SERVICE_URI, { serverUrl, username, password }));
+}
+
+/** Sign-in through the Android wrapper (native code, no browser limits). */
+async function viaAndroid(serverUrl, username, password) {
+  return keyFromAnswer(await hostLogin(serverUrl, username, password));
 }
 
 /** Sign-in from the browser (development only; usually blocked by CORS). */
@@ -83,7 +101,7 @@ async function viaBrowser(serverUrl, username, password) {
   try {
     res = await fetch(`${serverUrl}/login`, { method: 'POST', body: form, credentials: 'include' });
   } catch (e) {
-    throw new LoginError('unsupported', 'Signing in with a password only works on the TV. Here, use an API key.');
+    throw new LoginError('unsupported', 'Signing in with a password only works in the app. Here, use an API key.');
   }
   if (res.status === 401) throw new LoginError('credentials', 'Wrong username or password.');
   try {
@@ -97,7 +115,7 @@ async function viaBrowser(serverUrl, username, password) {
     const key = json.data && json.data.configuration.general.apiKey;
     if (key) return key;
   } catch (e) { /* fall through */ }
-  throw new LoginError('unsupported', 'Signing in with a password only works on the TV. Here, use an API key.');
+  throw new LoginError('unsupported', 'Signing in with a password only works in the app. Here, use an API key.');
 }
 
 /**
@@ -108,5 +126,6 @@ async function viaBrowser(serverUrl, username, password) {
  * @returns {Promise<string>}
  */
 export function loginForApiKey(serverUrl, username, password) {
+  if (isAndroidHost()) return viaAndroid(serverUrl, username, password);
   return hasLunaBus() ? viaService(serverUrl, username, password) : viaBrowser(serverUrl, username, password);
 }

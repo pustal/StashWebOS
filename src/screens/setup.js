@@ -15,6 +15,7 @@ import { focus } from '../nav/focus.js';
 import { getSettings } from '../settings.js';
 import { connectTo, connectWithPassword } from '../session.js';
 import { runMigration, runSetupWizard } from '../ui/serverLifecycle.js';
+import { deviceNoun } from '../host.js';
 
 export class SetupScreen extends Screen {
   /**
@@ -49,7 +50,7 @@ export class SetupScreen extends Screen {
     this.passFields = h('div', { class: 'setup-mode', style: { display: 'none' } }, [
       h('label', { class: 'field' }, [h('span', { class: 'field-label' }, 'Username'), this.userInput]),
       h('label', { class: 'field' }, [h('span', { class: 'field-label' }, 'Password'), this.passInput]),
-      h('p', { class: 'setup-help' }, "Used once to fetch Stash's API key; the password isn't saved on the TV."),
+      h('p', { class: 'setup-help' }, `Used once to fetch Stash's API key; the password isn't saved on the ${deviceNoun()}.`),
     ]);
 
     this.status = h('p', { class: 'setup-status' + (opts.error ? ' error' : '') }, opts.error || '');

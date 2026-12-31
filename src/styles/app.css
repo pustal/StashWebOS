@@ -1736,3 +1736,539 @@ body.no-sidebar .content {
   20%, 60% { -webkit-transform: translateX(-0.75rem); transform: translateX(-0.75rem); }
   40%, 80% { -webkit-transform: translateX(0.75rem); transform: translateX(0.75rem); }
 }
+
+/* ------------------------------------------------------------------------ */
+/* Android: touch, picture-in-picture (1.4)                                  */
+/* ------------------------------------------------------------------------ */
+/*
+ * body.touch is set by nav/touch.js when the app runs in the Android wrapper
+ * on a phone or tablet; body.android by host.js on any Android device;
+ * body.pip while Android shows the player in a small window. None of these
+ * classes is ever set on webOS, so the TV layout above is untouched.
+ */
+
+/* No highlight flash on tap: the app draws its own focus. */
+body.touch {
+  -webkit-tap-highlight-color: transparent;
+}
+/* Dialog lists scroll under a finger too (the remote scrolls them itself). */
+body.touch .scroll-y {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+/* No colour buttons on a touch screen: hide their hints. */
+body.touch .ctrl.key-hint::after {
+  display: none;
+}
+/* Bigger target for a finger on the seek bar. */
+body.touch .progress {
+  padding: 1.4rem 0;
+}
+/* No zoom delay on taps in the player. */
+.screen-player {
+  touch-action: manipulation;
+}
+
+/* Double tap on the player's sides: how far it skipped (PlayerScreen.showSkipBubble). */
+.tap-skip {
+  position: absolute;
+  /* Above the middle: the seek preview frame shows lower down. */
+  top: 28%;
+  z-index: 3;
+  padding: 1rem 1.8rem;
+  border-radius: 2.5rem;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 1.6rem;
+  font-weight: 700;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+.tap-skip.left {
+  left: 12%;
+}
+.tap-skip.right {
+  right: 12%;
+}
+.tap-skip.on {
+  opacity: 1;
+  transition: none;
+}
+
+/* Picture-in-picture: the small window shows only the video. */
+body.pip .player-controls,
+body.pip .player-osd,
+body.pip .tap-skip,
+body.pip .seek-preview,
+body.pip .sidebar,
+body.pip .toast,
+body.pip .modal-scrim {
+  display: none !important;
+}
+body.pip .screen-player {
+  background: #000;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Phones and small tablets (1.4)                                            */
+/* ------------------------------------------------------------------------ */
+/*
+ * Below 1000px wide (a TV is always 1280 or more) the TV layout gives way to
+ * a phone layout, in portrait and landscape alike:
+ * - a fixed root size instead of one that follows the width, so text stays
+ *   readable on a narrow screen;
+ * - the sidebar becomes a tab bar along the bottom; Stash has eleven
+ *   sections, more than fit across a phone, so the bar scrolls sideways;
+ * - fixed TV backdrops scroll with the page, and wide panels fit the screen.
+ * The screen rotates with the device (see android/), and every rule here
+ * reacts to it live.
+ */
+@media (max-width: 1000px) {
+  :root {
+    --gutter: 1.6rem;
+    --tabbar: 6rem;
+  }
+  html {
+    font-size: 11px;
+    overflow-x: hidden;
+  }
+  body {
+    font-size: 1.3rem;
+  }
+  /* Rows slide inside their own box; nothing may widen the page. */
+  .row-viewport {
+    overflow: hidden;
+  }
+
+  /* Shell: tab bar along the bottom. */
+  .content {
+    padding-left: 0;
+    padding-bottom: var(--tabbar);
+  }
+  body.no-sidebar .content {
+    padding-bottom: 0;
+  }
+  .sidebar,
+  .sidebar.expanded {
+    top: auto;
+    right: 0;
+    width: auto;
+    height: var(--tabbar);
+    padding: 0;
+    border-right: 0;
+    border-top: 1px solid var(--surface);
+    box-shadow: none;
+    transition: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .sidebar::-webkit-scrollbar {
+    display: none;
+  }
+  .sidebar .brand {
+    display: none;
+  }
+  .nav-list {
+    display: flex;
+    height: 100%;
+  }
+  .nav-item {
+    flex: 1 0 6.4rem;
+    min-width: 6.4rem;
+    flex-direction: column;
+    justify-content: center;
+    height: 100%;
+    margin: 0;
+    padding: 0 0.4rem;
+    border-radius: 0;
+  }
+  .nav-item .icon {
+    width: 2.2rem;
+    height: 2.2rem;
+  }
+  .nav-label,
+  .sidebar.expanded .nav-label {
+    margin: 0.3rem 0 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 1rem;
+    opacity: 1;
+  }
+  .nav-item.active::before {
+    left: 25%;
+    right: 25%;
+    top: 0;
+    width: auto;
+    height: 0.25rem;
+    border-radius: 0 0 0.25rem 0.25rem;
+  }
+  /* On touch the last tapped item isn't highlighted (a remote or keyboard
+     keeps the full highlight). */
+  body.touch .nav-item.focused {
+    background: transparent;
+    color: var(--text);
+  }
+  body.touch .nav-item.focused::before {
+    display: none;
+  }
+  body.touch .nav-item.active.focused::before {
+    display: block;
+  }
+
+  .screen {
+    padding: 1.6rem var(--gutter) 3rem;
+  }
+
+  /* Headings and toolbars wrap instead of running off the side. */
+  .page-header {
+    flex-wrap: wrap;
+    align-items: baseline;
+    margin-bottom: 1.2rem;
+  }
+  .page-title {
+    font-size: 2.6rem;
+  }
+  .page-count {
+    margin-left: 0.8rem;
+  }
+  .toolbar {
+    justify-content: flex-start;
+    margin-top: 1rem;
+  }
+  .button {
+    height: 3.8rem;
+    padding: 0 1.5rem;
+    margin: 0 0.7rem 0.7rem 0;
+    font-size: 1.3rem;
+  }
+  .toolbar .button {
+    margin: 0 0.7rem 0.7rem 0;
+  }
+  .chip {
+    height: 3.4rem;
+    margin: 0 0.6rem 0.6rem 0;
+  }
+
+  /* Cards: no zoom on the one last touched. */
+  body.touch .card.focused {
+    transform: none;
+  }
+  body.touch .card.focused .thumb {
+    box-shadow: none;
+  }
+  .row {
+    margin-bottom: 1.6rem;
+  }
+  .row-title {
+    margin-bottom: 0.7rem;
+  }
+  .row-track .card {
+    margin-right: 1rem;
+  }
+  .row-track .card-scene,
+  .row-track .card-gallery {
+    width: 22rem;
+  }
+  .row-track .card-performer,
+  .row-track .card-group {
+    width: 11rem;
+  }
+  .row-track .card-studio {
+    width: 15rem;
+  }
+  .row-track .card-tag {
+    width: 10rem;
+  }
+  .grid {
+    margin-right: -1rem;
+  }
+  .grid .card {
+    margin: 0 1rem 1.8rem 0;
+  }
+  .grid-scene .card,
+  .grid-marker .card,
+  .grid-gallery .card {
+    width: calc(33.333% - 1rem);
+  }
+  .grid-performer .card,
+  .grid-group .card,
+  .grid-image .card {
+    width: calc(20% - 1rem);
+  }
+  .grid-studio .card,
+  .grid-tag .card.text-only {
+    width: calc(25% - 1rem);
+  }
+  .grid-tag .card {
+    width: calc(20% - 1rem);
+  }
+  .grid-empty {
+    padding: 2rem 0;
+    font-size: 1.35rem;
+  }
+
+  /* Home: the featured item scrolls away with the page. */
+  .marquee {
+    position: absolute;
+    left: 0;
+    height: 24rem;
+  }
+  .marquee-art,
+  .marquee-performer .marquee-art,
+  .marquee-tag .marquee-art,
+  .marquee-group .marquee-art {
+    width: 100%;
+  }
+  .marquee-art::after {
+    background: linear-gradient(0deg, var(--bg) 0%, rgba(29, 21, 38, 0.6) 45%, rgba(29, 21, 38, 0) 75%);
+  }
+  .marquee-copy {
+    left: var(--gutter);
+    right: var(--gutter);
+    bottom: 1.2rem;
+    width: auto;
+  }
+  .marquee-title {
+    font-size: 2.4rem;
+  }
+  .marquee-meta {
+    margin-top: 0.5rem;
+    font-size: 1.2rem;
+  }
+  /* The description is for a big screen; the title and facts are enough here. */
+  .marquee-text {
+    display: none;
+  }
+  .home-rows {
+    padding-top: 25rem;
+  }
+
+  /* Scene, performer, studio, tag, group and gallery pages. */
+  .detail-backdrop {
+    position: absolute;
+    width: 100%;
+    height: 26rem;
+  }
+  .detail-backdrop::after {
+    background: linear-gradient(0deg, var(--bg) 2%, rgba(29, 21, 38, 0.55) 55%, rgba(29, 21, 38, 0.2) 100%);
+  }
+  .detail-body {
+    padding-top: 13rem;
+  }
+  .detail-title {
+    font-size: 2.6rem;
+  }
+  .detail-facts {
+    margin-top: 0.6rem;
+    font-size: 1.25rem;
+  }
+  .detail-actions {
+    margin: 1.4rem 0 0.8rem;
+  }
+  .detail-text {
+    font-size: 1.3rem;
+    -webkit-line-clamp: 6;
+  }
+  .detail-tech {
+    margin-bottom: 1.5rem;
+  }
+  .screen-entity {
+    padding-top: 1.6rem;
+  }
+  .entity-header {
+    flex-wrap: wrap;
+    align-items: flex-end;
+    margin-bottom: 1.5rem;
+  }
+  .entity-art {
+    margin: 0 1.5rem 1rem 0;
+  }
+  .entity-art-performer {
+    width: 11rem;
+    height: 16.5rem;
+  }
+  .entity-art-studio {
+    width: 18rem;
+    height: 10.1rem;
+  }
+  .entity-art-tag {
+    width: 10rem;
+    height: 10rem;
+  }
+  .entity-copy {
+    flex-basis: 100%;
+  }
+  .entity-bar {
+    flex-wrap: wrap;
+  }
+
+  /* Search */
+  .search-input {
+    height: 4.4rem;
+    font-size: 1.6rem;
+  }
+  .search-hint {
+    margin: 0 0 1.5rem;
+  }
+
+  /* Settings: one column. */
+  .settings-columns {
+    display: block;
+  }
+  .settings-col,
+  .settings-col + .settings-col {
+    max-width: none;
+    margin: 0 0 1rem;
+  }
+  .setting-text {
+    padding-right: 1rem;
+  }
+  .setting-value {
+    white-space: normal;
+  }
+
+  /* Setup and the PIN lock. */
+  .screen-setup {
+    display: block;
+    min-height: 0;
+    padding: 2.5rem var(--gutter) 3rem;
+  }
+  .setup-panel {
+    width: auto;
+    margin: 0 0 2.5rem;
+  }
+  .setup-title {
+    font-size: 2.6rem;
+  }
+  .pin-panel {
+    max-width: calc(100vw - 2rem);
+  }
+
+  /* Dialogs and side panels fit the screen. */
+  .menu-panel {
+    width: 34rem;
+    max-width: 100%;
+    padding: 2rem 1.2rem;
+    overflow-y: auto;
+  }
+  .menu-title {
+    font-size: 2rem;
+  }
+  .menu-list.scroll-y {
+    max-height: calc(100vh - 9rem);
+  }
+  .dialog-panel,
+  .link-dialog {
+    width: 46rem;
+    max-width: calc(100vw - 2rem);
+    max-height: calc(100vh - 2rem);
+    padding: 2rem 1.6rem;
+    overflow-y: auto;
+  }
+  .dialog-title {
+    font-size: 2.1rem;
+  }
+  .link-body {
+    flex-wrap: wrap;
+  }
+  .qr-code {
+    width: 11rem;
+    height: 11rem;
+  }
+  .toast {
+    bottom: calc(var(--tabbar) + 1rem);
+    max-width: calc(100vw - 2rem);
+  }
+  body.no-sidebar .toast {
+    bottom: 2rem;
+  }
+
+  /* Player */
+  .player-top {
+    padding: 1.4rem var(--gutter) 4rem;
+  }
+  .player-title {
+    font-size: 1.8rem;
+  }
+  .player-bottom {
+    padding: 4rem var(--gutter) 1rem;
+  }
+  .controls-row {
+    flex-wrap: wrap;
+    margin-top: 0.6rem;
+  }
+  .ctrl {
+    width: 5.8rem;
+    padding: 0.6rem 0 0.4rem;
+    margin: 0 0.2rem;
+  }
+  .ctrl .icon {
+    width: 2.2rem;
+    height: 2.2rem;
+  }
+  .ctrl-label {
+    font-size: 0.95rem;
+  }
+  body.touch .ctrl.focused {
+    background: transparent;
+    color: #e4dce8;
+  }
+  /* Settings lines: the one last tapped keeps no highlight either. */
+  body.touch .setting.focused {
+    background: var(--surface);
+    color: var(--text);
+  }
+  body.touch .setting.focused .setting-note,
+  body.touch .setting.focused .setting-value {
+    color: var(--muted);
+  }
+  .player-osd {
+    left: var(--gutter);
+    right: var(--gutter);
+    bottom: 1rem;
+  }
+  .player-video::cue {
+    font-size: 1.6rem;
+  }
+}
+
+/* Narrow phones in portrait: two scene cards per row. */
+@media (max-width: 600px) {
+  .grid-scene .card,
+  .grid-marker .card,
+  .grid-gallery .card {
+    width: calc(50% - 1rem);
+  }
+  .grid-performer .card,
+  .grid-group .card,
+  .grid-image .card,
+  .grid-tag .card {
+    width: calc(33.333% - 1rem);
+  }
+  .grid-studio .card,
+  .grid-tag .card.text-only {
+    width: calc(50% - 1rem);
+  }
+  .row-track .card-scene,
+  .row-track .card-gallery {
+    width: 24rem;
+  }
+  .card-title {
+    font-size: 1.3rem;
+  }
+}
+
+/* Phones in landscape: little height to spare, so the tab bar loses its labels. */
+@media (max-width: 1000px) and (max-height: 500px) {
+  :root {
+    --tabbar: 4.6rem;
+  }
+  .nav-label,
+  .sidebar.expanded .nav-label {
+    display: none;
+  }
+}

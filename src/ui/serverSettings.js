@@ -25,6 +25,7 @@ import * as tasks from '../api/tasks.js';
 import { latestVersion as getLatestVersion } from '../api/stash.js';
 import { getSettings } from '../settings.js';
 import { connectTo, connectWithPassword } from '../session.js';
+import { deviceNoun } from '../host.js';
 
 /** Stash's StreamingResolutionEnum, smallest first. */
 const SIZES = [
@@ -314,7 +315,7 @@ async function openSecurity() {
       await connectWithPassword(url, username, password);
       return true;
     } catch (err) {
-      toast(`Saved, but this TV couldn't sign in again: ${err.message}. Sign in from the connection screen.`, 'error');
+      toast(`Saved, but this ${deviceNoun()} couldn't sign in again: ${err.message}. Sign in from the connection screen.`, 'error');
       return false;
     }
   };
@@ -379,7 +380,7 @@ async function openSecurity() {
         run: async () => {
           const ok = await confirmDialog({
             title: 'Make a new API key?',
-            message: 'The old key stops working. This TV switches to the new one; other apps need it typed in again.',
+            message: `The old key stops working. This ${deviceNoun()} switches to the new one; other apps need it typed in again.`,
             confirm: 'Make a new key',
             safe: true,
           });

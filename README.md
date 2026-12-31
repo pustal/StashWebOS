@@ -1,8 +1,8 @@
 <p align="center"><img src="assets/icons/largeIcon.png" width="128" alt="Stash for webOS icon"></p>
 
-# Stash for webOS
+# Stash for webOS (and Android)
 
-An unofficial [Stash](https://github.com/stashapp/stash) client for LG webOS TVs, made for the remote and careful with the TV's small storage.
+An unofficial [Stash](https://github.com/stashapp/stash) client for LG webOS TVs, made for the remote and careful with the TV's small storage. Since 1.4 it also runs on Android TV, Google TV, phones and tablets (see [Android](#android)).
 
 It is inspired by the Android TV clients [StashAppAndroidTV](https://github.com/damontecres/StashAppAndroidTV) and [Sinema](https://github.com/visorcraft/Sinema), and was tested against Stash v0.31. It needs Stash v0.27 or newer, the version that renamed movies to groups.
 
@@ -130,13 +130,53 @@ A service is needed because a web app can't keep a Stash login session (Stash's 
 With root access you don't need Developer Mode. Build the package with `npm run package`, then either register the TV with `npx ares-setup-device` using port `22`, user `root` and your SSH key (after that the `tv:*` scripts work), or install over SSH:
 
 ```sh
-scp out/io.github.pustal.stashwebos_1.3.0_all.ipk root@<TV_IP>:/tmp/stash.ipk
+scp out/io.github.pustal.stashwebos_1.4.0_all.ipk root@<TV_IP>:/tmp/stash.ipk
 ssh root@<TV_IP> "luna-send -i -f luna://com.webos.appInstallService/dev/install '{\"id\":\"com.ares.defaultName\",\"ipkUrl\":\"/tmp/stash.ipk\",\"subscribe\":true}'"
 ```
 
 ### From 1.2.2 or earlier: a new app ID
 
 Since 1.3.0 the app's ID is `io.github.pustal.stashwebos` (it was `org.stashwebos.app`), as the webOS Homebrew Channel asks for IDs under a domain the author owns. The TV treats it as a new app, installed next to the old one, and the old app's settings are not carried over: set it up again, then remove the old app.
+
+## Android
+
+The Android app (`android/`) is a small wrapper: one full-screen WebView showing the same web app, so every feature above comes along. It shows up in the Android TV and Google TV launchers (with a banner) and among a phone's apps, and needs Android 6.0 or newer.
+
+- **Remote**: the TV layout and the D-pad and OK work as on webOS (on Android TV the app always uses the TV layout, whatever screen size the TV reports). Back, the media keys (play, pause, fast-forward, rewind, previous and next in the play queue), Channel Up/Down and the colour keys, where a remote has them, are passed to the app as their webOS equivalents.
+- **Phones and tablets**: a phone layout, in portrait and landscape: a tab bar along the bottom (swipe it sideways for the sections that don't fit), readable text, two or three cards per row, and pages that scroll. The screen turns with the device (unless rotation is locked). Tap to open, swipe up and down to scroll, and swipe rows of cards sideways. The Back gesture or button goes back a screen.
+- **Player on a touch screen**: tap to show or hide the controls, double-tap the left or right side to skip back or forward (more taps skip more, as the bubble shows), and tap or drag along the seek bar to jump.
+- **Picture-in-picture**: **Small window** in the player (or going Home while a scene plays) shrinks it to a window over other apps, with a play/pause button. Needs Android 8 or newer.
+- **Media controls**: while a scene is open, a notification (and the lock screen) shows it with back, play/pause, forward, previous and next in the play queue, and a seek bar on Android 13 and newer. Headset and Bluetooth buttons work too. With Settings → **Keep playing in the background** on, the sound goes on when you leave the app or lock the screen; otherwise leaving pauses the scene.
+- **Signing in with a username and password** works as on the TV: the wrapper does what the webOS service does (`StashLogin.kt`), and only the API key is saved.
+- **Plain `http://` servers** work: a home Stash server usually has no HTTPS, so the wrapper allows unencrypted connections (`res/xml/network_security_config.xml`) and lets the bundled page load from them.
+- **Playback**: the WebView plays fewer formats than a TV's hardware decoder, so *Auto* plays a file directly only when the WebView says it can (MP4, WebM or MOV with H.264, HEVC, VP9 or AV1, depending on the device), and otherwise asks Stash for an MP4 transcode. HLS is the last resort.
+- **Updates**: Settings → Updates → **Check for updates** looks for a newer release on GitHub and installs it when you agree (Android asks to confirm, and the first time to allow Stash to install apps). With **Check when the app starts** on, this happens by itself once a day; only a new version is shown.
+- The screen stays on while a scene plays, and links (GitHub, Ko-fi) open in the device's browser when it has one.
+
+### Install on Android
+
+Download `io.github.pustal.stashwebos_<version>.apk` from the [releases](https://github.com/pustal/StashWebOS/releases).
+
+- **Phone or tablet**: open the file and allow installing apps from your browser or file manager when asked.
+- **Android TV / Google TV**: install it with an app such as Downloader or a file manager, or from a computer with `adb install io.github.pustal.stashwebos_1.4.0.apk` (Developer options → USB or network debugging).
+
+### Build for Android
+
+Needs a JDK 17 or newer and the Android SDK (Android Studio installs both; point Gradle at the SDK with `ANDROID_HOME` or `android/local.properties`: `sdk.dir=/path/to/sdk`).
+
+```sh
+npm run android      # build the web app, then out/io.github.pustal.stashwebos_<version>.apk
+```
+
+Or open `android/` in Android Studio (run `npm run build` first: the APK packs `dist/`).
+
+Release builds are signed with the key named in `android/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). That file and the keystore stay out of git; keep a backup, because Android only installs updates signed with the same key. Without it, the APK is signed with Android's debug key: fine to try, but it can't update an install signed with the real key.
+
+The version comes from `package.json`, so the `.ipk` and the `.apk` always match.
+
+For the in-app updates to find a release, tag it with its version (`v1.4.0` or `1.4.0`), attach the `.apk`, and don't mark it as a pre-release. The app only installs a build of itself with a higher version, and Android only one signed with the same key.
+
+The launcher icons and the TV banner are made from the same logo as the webOS icons: `npm run icons`.
 
 ## Develop in a desktop browser
 
@@ -185,21 +225,26 @@ assets/icons/         launcher icons and splash, made from source/stash-logo.jpg
 scripts/serve.mjs     local static server for development
 scripts/tv.mjs        install / launch / inspect on the TV (reads appinfo.json)
 scripts/manifest.mjs  Homebrew Channel manifest for the built package (run by npm run package)
+scripts/make-icons.py webOS icons and splash, Android launcher icons and TV banner (npm run icons)
+android/              Android wrapper (Kotlin): WebView, keys, sign-in, media notification, PiP, updates
 homebrew/             the entry submitted to the Homebrew Channel's repository
 services/login/       webOS JS service: username/password → API key (Node.js, runs on the TV)
 src/
   main.js             entry: router, sidebar, key handling, startup
+  host.js             the Android wrapper's bridge (nothing happens on webOS)
+  updates.js          in-app updates from GitHub releases (Android)
   settings.js         settings and their defaults
   session.js          connecting to a server
   polyfills.js        the few APIs missing on webOS 4
   api/client.js       GraphQL client (ApiKey header, timeouts, readable errors)
   api/stash.js        queries, mutations, sort options and filters
-  api/login.js        username/password sign-in through the webOS service
+  api/login.js        username/password sign-in through the webOS service (or the Android wrapper)
   api/savedFilters.js Stash saved filters and front page (schema-driven filter conversion)
   api/tasks.js        library tasks, job queue, task options, packages, stash-box servers, server settings,
                       security, logs, database, DLNA, plugin settings
   cache/imageCache.js bounded thumbnail cache (see above)
   nav/focus.js        spatial navigation for the D-pad and Magic Remote
+  nav/touch.js        swiping rows of cards on a touch screen (Android)
   player/sources.js   choosing direct play vs transcode and fallbacks
   player/seekPreview.js  sprite-sheet seek thumbnails
   ui/                 router, sidebar, rows, grids, tabbed collections, Play all / Shuffle queues (playQueue.js),

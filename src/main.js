@@ -3,6 +3,10 @@
  *
  * Wires the router, sidebar, focus engine and image cache together, routes
  * remote-control keys, and decides between the setup screen and Home.
+ *
+ * The same page runs in the Android wrapper (android/): see host.js for how
+ * it gets keys, signs in and closes the app there, nav/touch.js for touch
+ * screens, and updates.js for updates from GitHub.
  */
 import './polyfills.js';
 import { h } from './util/dom.js';
@@ -18,6 +22,9 @@ import { initImageCache } from './cache/imageCache.js';
 import { getSettings } from './settings.js';
 import { resume } from './session.js';
 import { unlock } from './ui/pinLock.js';
+import { exitApp, listenToHost } from './host.js';
+import { initTouch } from './nav/touch.js';
+import { autoCheckForUpdate } from './updates.js';
 
 import { HomeScreen } from './screens/home.js';
 import { BrowseScreen } from './screens/browse.js';
@@ -31,12 +38,16 @@ import { GalleryScreen } from './screens/gallery.js';
 import { GroupScreen } from './screens/group.js';
 import { ViewerScreen } from './screens/viewer.js';
 
+// Android: the wrapper's keys and answers, before anything else listens.
+listenToHost();
+
 const appRoot = document.getElementById('app');
 const sidebar = new Sidebar();
 const content = h('main', { class: 'content nav-zone' });
 appRoot.appendChild(sidebar.el);
 appRoot.appendChild(content);
 initFocus(appRoot);
+initTouch();
 
 const router = new Router(content, {
   onChange(screen) {
@@ -91,10 +102,8 @@ async function askExit() {
     title: 'Close Stash?', confirm: 'Close', cancel: 'Stay', safe: true,
   });
   exitPromptOpen = false;
-  if (ok) {
-    // webOS closes the app; in a desktop browser this is a no-op.
-    window.close();
-  }
+  // webOS and Android close the app; in a desktop browser this is a no-op.
+  if (ok) exitApp();
 }
 
 function handleBack() {
@@ -169,3 +178,5 @@ async function start() {
 }
 
 start();
+// Android: a newer release on GitHub, once a day (see updates.js).
+autoCheckForUpdate();

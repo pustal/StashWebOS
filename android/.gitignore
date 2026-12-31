@@ -1,0 +1,13 @@
+# Gradle and Android Studio output
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+
+# Release signing: keep these out of git (and backed up somewhere safe)
+keystore.properties
+*.keystore
+*.jks

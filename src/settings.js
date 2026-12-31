@@ -22,7 +22,7 @@ export const THUMB_QUALITY = {
 
 /** Playback source preference. */
 export const PLAYBACK_MODES = {
-  auto: 'Auto (direct when the TV can decode it)',
+  auto: 'Auto (direct when it can be decoded here)',
   direct: 'Always direct (original file)',
   transcode: 'Always transcode (HLS)',
 };
@@ -75,6 +75,13 @@ export const DEFAULTS = {
   seekPreview: true,
   /** 4-digit PIN asked for on start and after the background; empty = no lock (see ui/pinLock.js). */
   pin: '',
+  /** Android: look for a newer release on GitHub once a day (see updates.js). */
+  updateCheck: true,
+  /**
+   * Android: keep playing when the app is left or the screen locks, controlled
+   * from the media notification. Off pauses, as on webOS.
+   */
+  backgroundPlay: false,
 };
 
 let current = load();

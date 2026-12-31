@@ -1,7 +1,8 @@
 /**
  * Settings: image cache (with live usage), playback, server, library,
  * library tasks and Stash server settings (with editing on) and about
- * (with links to the project and to Ko-fi).
+ * (with links to the project and to Ko-fi). In the Android wrapper also
+ * background playback and updates from GitHub (see host.js, updates.js).
  */
 import { Screen } from '../ui/router.js';
 import { h } from '../util/dom.js';
@@ -13,6 +14,8 @@ import {
   cacheStats, clearImageCache, setCacheBudget, setKeepAnimated,
 } from '../cache/imageCache.js';
 import { formatBytes } from '../util/format.js';
+import { isAndroidHost } from '../host.js';
+import { checkForUpdate } from '../updates.js';
 import { getServerInfo } from '../session.js';
 import { canEdit } from '../ui/editor.js';
 import {
@@ -218,6 +221,10 @@ export class SettingsScreen extends Screen {
         this.choice('Save progress to Stash', 'trackActivity',
           [{ value: true, label: 'On' }, { value: false, label: 'Off' }],
           'Resume position and play count.'),
+        // Android only (a TV has nowhere to go "in the background").
+        isAndroidHost() ? this.choice('Keep playing in the background', 'backgroundPlay',
+          [{ value: true, label: 'On' }, { value: false, label: 'Off' }],
+          'The sound goes on when you leave the app or lock the screen; pause or skip from the notification. When off, leaving pauses the video.') : null,
       ]),
       h('div', { class: 'settings-col nav-group nav-zone' }, [
         h('h2', { class: 'settings-heading' }, 'Server'),
@@ -249,8 +256,18 @@ export class SettingsScreen extends Screen {
         this.line('PIN lock', () => (getSettings().pin ? 'On' : 'Off'), (valueEl) => this.editPin(valueEl),
           'Asks for a PIN when the app opens or comes back from the background.'),
       ].concat(this.taskLines(), [
+        // Android: updates come from GitHub (webOS has the Homebrew Channel).
+        isAndroidHost() ? h('h2', { class: 'settings-heading' }, 'Updates') : null,
+        isAndroidHost() ? this.line('Check for updates', () => `Version ${__APP_VERSION__}`, () => {
+          checkForUpdate(true);
+        }, 'Looks for a newer release on GitHub, and installs it if you want.') : null,
+        isAndroidHost() ? this.choice('Check when the app starts', 'updateCheck',
+          [{ value: true, label: 'On' }, { value: false, label: 'Off' }],
+          'Once a day at most. Only a new version is shown.') : null,
         h('h2', { class: 'settings-heading' }, 'About'),
-        h('p', { class: 'about-text' }, `Stash for webOS ${__APP_VERSION__}. An unofficial client for Stash.`),
+        h('p', { class: 'about-text' }, isAndroidHost()
+          ? `Stash ${__APP_VERSION__} for Android. An unofficial client for Stash.`
+          : `Stash for webOS ${__APP_VERSION__}. An unofficial client for Stash.`),
         this.line('Check for Stash updates', () => '', () => checkStashUpdate(), 'Asks the server whether a newer Stash is out.'),
         // Links open a QR code (and, on the TV, the browser): see ui/linkDialog.js.
         this.line('Source code on GitHub', () => 'github.com/pustal/StashWebOS', () => showLink({

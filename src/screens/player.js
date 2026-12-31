@@ -18,6 +18,13 @@
  *   after this one in the list
  * - Back: hide the controls, or leave the player (progress is saved)
  *
+ * Touch and pointer (phones and tablets in the Android wrapper, the Magic
+ * Remote): a tap on the picture shows or hides the controls, a double tap on
+ * the left or right third skips back or forward, and the seek bar can be
+ * tapped or dragged. On Android the player also drives the media
+ * notification (lock screen, headset buttons), picture-in-picture (Small
+ * window), and keeps the screen on while playing (see host.js).
+ *
  * Queue: when opened with `queue` (Play all or Shuffle on a scene list, see
  * ui/playQueue.js), the next scene starts automatically a few seconds after
  * one ends, the controls get Previous and Next buttons, and the top shows the
@@ -43,6 +50,10 @@ import { canEdit } from '../ui/editor.js';
 import {
   addMarker, editMarker, markerName, markerTime,
 } from '../ui/markerEditor.js';
+import {
+  canPip, deviceNoun, enterPip, isAndroidHost, onMediaCommand, onPipChange, reportPlayback,
+  startMediaSession, stopMediaSession, updateMediaSession,
+} from '../host.js';
 
 const HIDE_CONTROLS_MS = 5000;
 const SEEK_COMMIT_MS = 700;
@@ -54,6 +65,8 @@ const CHANNEL_SEEK_S = 60;
 const SEEK_CHECK_MS = 2000;
 /** Seconds a seek may land away from its target (keyframes) and still count. */
 const SEEK_TOLERANCE_S = 10;
+/** Two taps closer together than this are a double tap (skip). */
+const DOUBLE_TAP_MS = 300;
 
 export class PlayerScreen extends Screen {
   /**
@@ -91,13 +104,23 @@ export class PlayerScreen extends Screen {
     this.startTimer = null;
     this.subtitleUrl = null;
 
+    /** Hides the double-tap bubble. */
+    this.bubbleTimer = null;
+    /** Stops taking the media notification's buttons (Android). */
+    this.stopMediaCommands = () => {};
+
     this.build();
     this.onVisibility = () => {
-      if (document.hidden) {
-        this.video.pause();
-        this.saveProgress();
-      }
+      if (!document.hidden) return;
+      this.saveProgress();
+      // Android with "Keep playing in the background": the sound goes on,
+      // controlled from the notification. Everywhere else it pauses.
+      if (!(isAndroidHost() && getSettings().backgroundPlay)) this.video.pause();
     };
+    // In the small window only the picture shows.
+    this.stopPipListener = onPipChange((inPip) => {
+      if (inPip && !this.destroyed) this.hideControls();
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -130,6 +153,8 @@ export class PlayerScreen extends Screen {
       this.markersButton = this.ctrl('markers', 'Markers', () => this.pickMarker()),
       this.captionsButton = this.ctrl('captions', 'Subtitles', () => this.pickSubtitles()),
       this.ctrl('stream', 'Source', () => this.pickSource()),
+      // Android: a small window over other apps.
+      canPip() ? this.ctrl('pip', 'Small window', () => this.shrink()) : null,
       canEdit() ? this.ctrl('image', 'Set cover', () => this.setCover()) : null,
       // Queue: both buttons, so the row keeps its layout (see queueCtrl).
       this.queue && this.queue.length > 1 ? this.queueCtrl('prev', 'Previous', this.previousScene(), () => this.playPrevious(), 'green') : null,
@@ -177,6 +202,11 @@ export class PlayerScreen extends Screen {
     on('ended', () => this.onEnded());
     on('error', () => this.onError());
     on('progress', () => this.drawBuffered());
+    // The media notification's play/pause button and seek bar (Android).
+    on('seeked', () => this.reportMedia());
+    on('ratechange', () => this.reportMedia());
+
+    this.listenToPointer();
   }
 
   /**
@@ -239,6 +269,7 @@ export class PlayerScreen extends Screen {
       this.fail('Stash offers no stream for this scene.');
       return;
     }
+    this.startMedia(s);
     this.play(0, this.startAt);
   }
 
@@ -253,6 +284,11 @@ export class PlayerScreen extends Screen {
   destroy() {
     this.destroyed = true;
     document.removeEventListener('visibilitychange', this.onVisibility);
+    this.stopPipListener();
+    this.stopMediaCommands();
+    stopMediaSession();
+    reportPlayback(false, this.video);
+    clearTimeout(this.bubbleTimer);
     clearTimeout(this.hideTimer);
     clearTimeout(this.seekTimer);
     clearTimeout(this.verifyTimer);
@@ -317,7 +353,7 @@ export class PlayerScreen extends Screen {
       toast(`${this.source.label} didn't play. Trying ${next.label}.`);
       this.play(this.sourceIndex + 1, pos);
     } else {
-      this.fail('This video could not be played on this TV. Try a transcode under Source, or check Stash’s transcoding settings.');
+      this.fail(`This video could not be played on this ${deviceNoun()}. Try a transcode under Source, or check Stash’s transcoding settings.`);
     }
   }
 
@@ -410,7 +446,7 @@ export class PlayerScreen extends Screen {
       }
     }
     if (index < 0) {
-      toast("This video can't jump to that point on this TV.", 'error');
+      toast(`This video can't jump to that point on this ${deviceNoun()}.`, 'error');
       return;
     }
     toast(`Can't jump in ${this.source.label}. Switching to ${this.sources[index].label}.`);
@@ -567,6 +603,8 @@ export class PlayerScreen extends Screen {
     this.playButton.replaceChild(icon('pause'), this.playButton.firstChild);
     this.playButton.lastChild.textContent = 'Pause';
     this.scheduleHide();
+    reportPlayback(true, this.video);
+    this.reportMedia();
   }
 
   onPause() {
@@ -575,9 +613,12 @@ export class PlayerScreen extends Screen {
     this.playButton.lastChild.textContent = 'Play';
     this.showControls(true);
     this.saveProgress();
+    reportPlayback(false, this.video);
+    this.reportMedia();
   }
 
   onEnded() {
+    reportPlayback(false, this.video);
     this.countPlay(true);
     this.saveProgress(true, true);
     const next = this.nextScene();
@@ -790,6 +831,217 @@ export class PlayerScreen extends Screen {
     } else {
       this.video.pause();
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // Picture-in-picture (Android)
+  // -------------------------------------------------------------------------
+
+  /** Small window: only the video, playing on, over other apps. */
+  shrink() {
+    this.hideControls();
+    enterPip();
+  }
+
+  // -------------------------------------------------------------------------
+  // Media notification, lock screen and headset buttons (Android)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Shows the notification for this scene, and takes its buttons.
+   * @param {Object} s  the full scene
+   */
+  startMedia(s) {
+    if (!isAndroidHost()) return;
+    const performers = (s.performers || []).map((p) => p.name).filter(Boolean);
+    startMediaSession({
+      title: sceneTitle(s),
+      artist: performers.length ? performers.join(', ') : ((s.studio && s.studio.name) || ''),
+      // Stash's media URLs already carry the API key where one is needed.
+      artwork: (s.paths && s.paths.screenshot) || '',
+      duration: this.duration,
+      live: false,
+      hasPrevious: !!this.previousScene(),
+      hasNext: !!this.nextScene(),
+      background: getSettings().backgroundPlay,
+    });
+    this.stopMediaCommands = onMediaCommand((command, value) => this.onMediaCommand(command, value));
+    this.reportMedia();
+  }
+
+  /** Tells the notification whether the scene plays, and where it is. */
+  reportMedia() {
+    if (!isAndroidHost() || this.destroyed) return;
+    updateMediaSession(!this.video.paused, this.position(), this.totalDuration(), this.video.playbackRate);
+  }
+
+  /**
+   * A button of the notification, the lock screen or a headset.
+   * @param {string} command  see MediaCommand in host.js
+   * @param {number} value    seconds, for "seek"
+   */
+  onMediaCommand(command, value) {
+    switch (command) {
+      case 'play':
+        if (this.video.paused) this.togglePlay();
+        break;
+      case 'pause':
+        this.video.pause();
+        break;
+      case 'toggle':
+        this.togglePlay();
+        break;
+      case 'back':
+        this.seekBy(-getSettings().skipBack);
+        break;
+      case 'forward':
+        this.seekBy(getSettings().skipForward);
+        break;
+      case 'previous':
+        this.skipQueued(-1);
+        break;
+      case 'next':
+        this.skipQueued(1);
+        break;
+      case 'seek':
+        this.seekTo(value);
+        break;
+      default:
+        break;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Touch and pointer (phones, tablets, the Magic Remote's pointer)
+  // -------------------------------------------------------------------------
+
+  /**
+   * - A tap on the picture shows the controls, or hides them while playing.
+   * - A double tap on the left or right third skips back or forward (more
+   *   taps add up), with a bubble saying how far.
+   * - A tap on the seek bar jumps there; dragging along it scrubs, with the
+   *   preview frame, and jumps when the finger lifts.
+   * Taps on buttons are left to the focus engine (they select the button).
+   */
+  listenToPointer() {
+    let lastTap = 0;
+    let lastSide = 0;
+    /** Whether the controls showed before the first tap of a double tap. */
+    let controlsBefore = false;
+    /** Seconds skipped by the taps in a row so far, for the bubble. */
+    let skipped = 0;
+
+    /** A tap (or click) at x on the picture, not on a control. */
+    const tap = (x) => {
+      const third = this.el.clientWidth / 3;
+      const side = x < third ? -1 : (x > third * 2 ? 1 : 0);
+      const now = Date.now();
+      if (side !== 0 && side === lastSide && now - lastTap < DOUBLE_TAP_MS) {
+        // Second (third…) tap on a side: skip, and undo what the first did.
+        if (controlsBefore) this.showControls();
+        else this.hideControls();
+        const s = getSettings();
+        skipped += side > 0 ? s.skipForward : s.skipBack;
+        // Taps add up like Left/Right presses: one seek once they stop.
+        this.nudge(side > 0 ? 1 : -1);
+        this.showSkipBubble(side, skipped);
+        lastTap = now;
+        return;
+      }
+      lastTap = now;
+      lastSide = side;
+      skipped = 0;
+      controlsBefore = this.controlsVisible();
+      if (controlsBefore && !this.video.paused) this.hideControls();
+      else this.showControls();
+    };
+    /** True when the event is on a control, which the focus engine handles. */
+    const onControl = (target) => !(target instanceof Element) || !!target.closest('.focusable, .progress');
+
+    // Touch: handled at touchend, which also stops the browser's own
+    // (delayed) click, so quick double taps register reliably.
+    let touchStart = null;
+    this.el.addEventListener('touchstart', (e) => {
+      touchStart = e.touches.length === 1 && !onControl(e.target)
+        ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() }
+        : null;
+    }, { passive: true });
+    this.el.addEventListener('touchend', (e) => {
+      const start = touchStart;
+      touchStart = null;
+      if (!start || this.destroyed || e.changedTouches.length !== 1) return;
+      const t = e.changedTouches[0];
+      // A swipe or a long press is not a tap.
+      if (Math.abs(t.clientX - start.x) > 20 || Math.abs(t.clientY - start.y) > 20 || Date.now() - start.t > 500) return;
+      e.preventDefault();
+      tap(t.clientX);
+    });
+    // Mouse and the Magic Remote's pointer.
+    this.el.addEventListener('click', (e) => {
+      if (this.destroyed || onControl(e.target)) return;
+      tap(e.clientX);
+    });
+
+    const bar = this.progress;
+    /** The position under a point of the seek bar, in seconds. */
+    const timeAt = (clientX) => {
+      const track = bar.getBoundingClientRect();
+      const fraction = Math.max(0, Math.min(1, (clientX - track.left) / (track.width || 1)));
+      return fraction * this.totalDuration();
+    };
+    // A click (mouse, Magic Remote, or a tap that didn't move) jumps; it
+    // doesn't reach the focus engine, where OK on the bar means play/pause.
+    bar.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.scheduleHide();
+      this.seekTo(timeAt(e.clientX));
+    });
+    let dragging = false;
+    bar.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      dragging = true;
+      clearTimeout(this.hideTimer);
+      clearTimeout(this.seekTimer);
+      this.seekTarget = timeAt(e.touches[0].clientX);
+      this.el.classList.add('seeking');
+      this.drawSeek(this.seekTarget);
+    }, { passive: true });
+    bar.addEventListener('touchmove', (e) => {
+      if (!dragging || e.touches.length !== 1) return;
+      e.preventDefault(); // the page must not scroll under the finger
+      this.seekTarget = timeAt(e.touches[0].clientX);
+      this.drawSeek(this.seekTarget);
+    }, { passive: false });
+    bar.addEventListener('touchend', () => {
+      if (!dragging) return;
+      dragging = false;
+      this.commitSeek();
+      this.scheduleHide();
+    });
+    bar.addEventListener('touchcancel', () => {
+      dragging = false;
+      this.seekTarget = null;
+      this.el.classList.remove('seeking');
+    });
+  }
+
+  /**
+   * The bubble on the side of a double tap: "− 10 s" or "+ 30 s", growing
+   * with each tap, fading out shortly after the last.
+   * @param {-1|1} side
+   * @param {number} seconds
+   */
+  showSkipBubble(side, seconds) {
+    let bubble = this.el.querySelector('.tap-skip');
+    if (!bubble) {
+      bubble = h('div', { class: 'tap-skip' });
+      this.el.appendChild(bubble);
+    }
+    bubble.className = `tap-skip ${side > 0 ? 'right' : 'left'} on`;
+    bubble.textContent = `${side > 0 ? '+' : '−'} ${seconds} s`;
+    clearTimeout(this.bubbleTimer);
+    const el = bubble;
+    this.bubbleTimer = setTimeout(() => el.classList.remove('on'), 700);
   }
 
   // -------------------------------------------------------------------------

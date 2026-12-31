@@ -7,7 +7,13 @@
  * MP4/MKV/WebM containers in hardware, so the original file usually plays
  * directly, which costs the server nothing. HLS is the safest fallback:
  * webOS plays it natively and it supports seeking.
+ *
+ * Android (the wrapper's WebView) is different: which files play directly
+ * depends on the device, so the WebView is asked ({@link canPlayDirectHere}),
+ * and HLS can't be counted on in a plain <video> element, so the fallback is
+ * the MP4 transcode, with HLS last.
  */
+import { isAndroidHost } from '../host.js';
 
 /** Codecs the TV's hardware decoder handles (lower-case Stash/ffprobe names). */
 const DIRECT_VIDEO = ['h264', 'hevc', 'h265', 'vp9', 'vp8', 'av1', 'mpeg4', 'mpeg2video'];
@@ -15,6 +21,20 @@ const DIRECT_VIDEO = ['h264', 'hevc', 'h265', 'vp9', 'vp8', 'av1', 'mpeg4', 'mpe
 const DIRECT_CONTAINERS = ['mp4', 'mov', 'm4v', 'matroska', 'mkv', 'webm', 'mpegts', 'avi'];
 /** Audio codecs webOS decodes (DTS support varies by model, so it is not listed). */
 const DIRECT_AUDIO = ['aac', 'mp3', 'ac3', 'eac3', 'opus', 'vorbis', 'flac', 'pcm_s16le', ''];
+
+/**
+ * Android: containers a WebView opens in a <video>, with the MIME type to ask
+ * it about (Matroska, AVI and MPEG-TS are left out: Chromium doesn't promise
+ * them).
+ */
+const ANDROID_CONTAINERS = { mp4: 'video/mp4', mov: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm' };
+/** Android: an RFC 6381 codec string to ask the WebView about, per Stash video codec. */
+const ANDROID_VIDEO_CODECS = {
+  h264: 'avc1.640028', hevc: 'hvc1.1.6.L120.90', h265: 'hvc1.1.6.L120.90',
+  vp9: 'vp09.00.40.08', vp8: 'vp8', av1: 'av01.0.08M.08',
+};
+/** Android: audio codecs every WebView decodes ('' = no audio track). */
+const ANDROID_AUDIO = ['aac', 'mp3', 'opus', 'vorbis', 'flac', ''];
 
 /** Stash resolution names from largest to smallest. */
 const RES_ORDER = ['ORIGINAL', 'FOUR_K', 'FULL_HD', 'STANDARD_HD', 'STANDARD', 'LOW'];
@@ -68,6 +88,22 @@ export function canPlayDirect(file) {
 }
 
 /**
+ * Android: true when this device's WebView says it can play the original file
+ * (its container and video codec, asked with canPlayType; the audio from a
+ * list every WebView decodes).
+ * @param {Object} file  VideoFile
+ */
+export function canPlayDirectHere(file) {
+  if (!file) return false;
+  const mime = ANDROID_CONTAINERS[(file.format || '').toLowerCase()];
+  const codec = ANDROID_VIDEO_CODECS[(file.video_codec || '').toLowerCase()];
+  const audio = (file.audio_codec || '').toLowerCase();
+  if (!mime || !codec || ANDROID_AUDIO.indexOf(audio) < 0) return false;
+  const probe = document.createElement('video');
+  return probe.canPlayType(`${mime}; codecs="${codec}"`) !== '';
+}
+
+/**
  * Ordered list of sources to try.
  * @param {Object} scene    full scene (sceneStreams, files, paths)
  * @param {{playbackMode: string, maxTranscode: string}} settings
@@ -87,7 +123,12 @@ export function buildSources(scene, settings) {
 
   const file = scene.files && scene.files[0];
   let order;
-  if (settings.playbackMode === 'transcode') order = [hls, mp4, direct];
+  if (isAndroidHost()) {
+    // The MP4 transcode before HLS (see the module comment).
+    if (settings.playbackMode === 'transcode') order = [mp4, hls, direct];
+    else if (settings.playbackMode === 'direct') order = [direct, mp4, hls];
+    else order = canPlayDirectHere(file) ? [direct, mp4, hls] : [mp4, direct, hls];
+  } else if (settings.playbackMode === 'transcode') order = [hls, mp4, direct];
   else if (settings.playbackMode === 'direct') order = [direct, hls, mp4];
   else order = canPlayDirect(file) ? [direct, hls, mp4] : [hls, mp4, direct];
   return order.filter(Boolean);

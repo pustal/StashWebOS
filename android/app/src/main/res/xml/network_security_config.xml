@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Plain http is allowed, because the app talks to the user's own Stash
+  server, and a Stash server at home usually has no certificate: it is
+  reached as http://192.168.1.10:9999 or http://nas.local:9999. The server's
+  address is whatever the user types, so it can't be listed here by name.
+
+  Everything else the app reaches is https anyway (GitHub, for updates), and
+  certificates are still checked as usual on every https connection.
+  (Android lint's InsecureBaseConfiguration warning is silenced for that reason.)
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
