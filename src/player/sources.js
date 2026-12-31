@@ -164,3 +164,46 @@ export function withStart(source, seconds) {
   if (source.type !== 'progressive' || !seconds) return source.url;
   return source.url + (source.url.indexOf('?') >= 0 ? '&' : '?') + `start=${seconds.toFixed(1)}`;
 }
+
+/** How long probeSource waits for the server's answer. */
+const PROBE_TIMEOUT_MS = 8000;
+
+/**
+ * After a source failed to play: asks the server for the same address with
+ * fetch() and describes what came back, so a refusal (an HTTP error and its
+ * message) can be told apart from a format the player can't decode.
+ *
+ * Only the first bytes are asked for, and the request is dropped as soon as
+ * the headers arrive, so a live transcode started by the probe ends at once.
+ * Resolves to '' when there is nothing useful to add (the server answered
+ * normally, or this browser lacks AbortController, as webOS 4 does).
+ *
+ * @param {string} url
+ * @returns {Promise<string>}
+ */
+export function probeSource(url) {
+  if (typeof fetch !== 'function' || typeof AbortController !== 'function') return Promise.resolve('');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+  return fetch(url, { headers: { Range: 'bytes=0-1' }, signal: controller.signal, credentials: 'omit' })
+    .then((res) => {
+      const type = res.headers.get('content-type') || 'no content type';
+      if (res.ok) {
+        controller.abort();
+        return `the server answered ${res.status}, ${type}`;
+      }
+      // An error page is short: read a little of it for the reason.
+      return res.text().then(
+        (body) => `the server answered ${res.status} ${res.statusText}`.trim()
+          + (body.trim() ? `: ${body.trim().replace(/\s+/g, ' ').slice(0, 160)}` : ''),
+        () => `the server answered ${res.status}`,
+      );
+    })
+    .catch((err) => (controller.signal.aborted
+      ? `no answer from the server in ${PROBE_TIMEOUT_MS / 1000} s`
+      : `the request failed (${err && err.message ? err.message : 'network error'})`))
+    .then((text) => {
+      clearTimeout(timer);
+      return text;
+    });
+}

@@ -44,7 +44,7 @@ import { formatDuration, sceneTitle } from '../util/format.js';
 import { getSettings } from '../settings.js';
 import { getServerInfo } from '../session.js';
 import * as api from '../api/stash.js';
-import { allSources, buildSources, withStart } from '../player/sources.js';
+import { allSources, buildSources, probeSource, withStart } from '../player/sources.js';
 import { SeekPreview } from '../player/seekPreview.js';
 import { canEdit } from '../ui/editor.js';
 import {
@@ -106,8 +106,9 @@ export class PlayerScreen extends Screen {
 
     this.sources = [];
     /**
-     * Why each source tried so far failed, shown when none plays.
-     * @type {Array<{label: string, reason: string}>}
+     * Why each source tried so far failed, shown when none plays; `server`
+     * is what probeSource found when it asked for the same address.
+     * @type {Array<{label: string, reason: string, server: string}>}
      */
     this.failures = [];
     this.sourceIndex = 0;
@@ -376,7 +377,18 @@ export class PlayerScreen extends Screen {
   onError(reason) {
     clearTimeout(this.startTimer);
     if (this.destroyed || !this.source) return;
-    this.failures.push({ label: this.source.label, reason });
+    const failure = { label: this.source.label, reason, server: '' };
+    this.failures.push(failure);
+    // HLS playlists can't be read by Android's player anyway; ask the server
+    // about the others. The answer arrives later and updates the message.
+    if (this.source.type !== 'hls') {
+      const failures = this.failures;
+      probeSource(this.source.url).then((server) => {
+        if (this.destroyed || this.failures !== failures || !server) return;
+        failure.server = server;
+        if (this.el.classList.contains('failed')) this.message.textContent = this.failureText();
+      });
+    }
     const pos = this.position();
     if (this.sourceIndex + 1 < this.sources.length) {
       const next = this.sources[this.sourceIndex + 1];
@@ -398,7 +410,9 @@ export class PlayerScreen extends Screen {
     const format = file
       ? [file.format, file.video_codec, file.audio_codec].filter(Boolean).join(', ')
       : '';
-    const tried = this.failures.map((f) => `${f.label}: ${f.reason}`).join('\n');
+    const tried = this.failures
+      .map((f) => `${f.label}: ${f.reason}` + (f.server ? `\n    → ${f.server}` : ''))
+      .join('\n');
     return `This video could not be played on this ${deviceNoun()}.`
       + (format ? `\nFile: ${format}` : '')
       + (tried ? `\n\n${tried}` : '')
