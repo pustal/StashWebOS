@@ -155,6 +155,18 @@ export class PlayerScreen extends Screen {
 
   build() {
     this.video = h('video', { class: 'player-video', preload: 'auto', playsinline: true });
+    if (isAndroidHost()) {
+      // Android: the page comes from https://appassets.androidplatform.net and
+      // the server is usually at a private address (192.168.x.x). Chromium
+      // doesn't send a plain ("no-cors") media request from such a page to a
+      // private network, so every source failed with MEDIA_ERR_SRC_NOT_SUPPORTED
+      // although the server never saw a request. As a CORS request, like the
+      // fetch() calls that load the library and images, it goes through; Stash
+      // answers streams, transcodes and captions with
+      // Access-Control-Allow-Origin: *. webOS loads the page from a file and
+      // keeps the plain request.
+      this.video.crossOrigin = 'anonymous';
+    }
     this.spinner = h('div', { class: 'player-spinner' });
     this.message = h('div', { class: 'player-message' });
 
