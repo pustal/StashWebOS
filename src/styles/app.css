@@ -1128,11 +1128,13 @@ body.no-sidebar .content {
 }
 .player-message {
   position: absolute;
-  top: 40%;
+  top: 30%;
   left: 15%;
   right: 15%;
   text-align: center;
   font-size: 1.6rem;
+  /* failureText() puts each tried source on its own line. */
+  white-space: pre-line;
   display: none;
 }
 .screen-player.failed .player-message {
@@ -2230,6 +2232,12 @@ body.pip .screen-player {
     left: var(--gutter);
     right: var(--gutter);
     bottom: 1rem;
+  }
+  .player-message {
+    top: 18%;
+    left: var(--gutter);
+    right: var(--gutter);
+    font-size: 1.35rem;
   }
   .player-video::cue {
     font-size: 1.6rem;

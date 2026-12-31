@@ -59,6 +59,26 @@ const HIDE_CONTROLS_MS = 5000;
 const SEEK_COMMIT_MS = 700;
 const SAVE_EVERY_S = 30;
 const START_TIMEOUT_MS = 20000;
+
+/** Plain words for the HTML MediaError codes. */
+const MEDIA_ERRORS = {
+  1: 'stopped',
+  2: 'network error',
+  3: 'could not be decoded',
+  4: 'format not supported, or the server refused it',
+};
+
+/**
+ * Short reason for a <video> error, with the browser's own detail when it
+ * gives one (Chromium names the failing step, e.g. "DEMUXER_ERROR_COULD_NOT_OPEN").
+ * @param {MediaError|null} error
+ * @returns {string}
+ */
+function describeMediaError(error) {
+  if (!error) return 'unknown error';
+  const words = MEDIA_ERRORS[error.code] || `error ${error.code}`;
+  return error.message ? `${words} (${error.message})` : words;
+}
 /** Seconds Channel up/down jump forward/back. */
 const CHANNEL_SEEK_S = 60;
 /** How long after a seek the position is checked (see verifySeek). */
@@ -85,6 +105,11 @@ export class PlayerScreen extends Screen {
     this.el.classList.add('screen-player', 'no-scroll');
 
     this.sources = [];
+    /**
+     * Why each source tried so far failed, shown when none plays.
+     * @type {Array<{label: string, reason: string}>}
+     */
+    this.failures = [];
     this.sourceIndex = 0;
     this.source = null;
     /** Seconds the current progressive transcode started at (see sources.js). */
@@ -200,7 +225,7 @@ export class PlayerScreen extends Screen {
     on('waiting', () => this.el.classList.add('buffering'));
     on('canplay', () => this.el.classList.remove('buffering'));
     on('ended', () => this.onEnded());
-    on('error', () => this.onError());
+    on('error', () => this.onError(describeMediaError(this.video.error)));
     on('progress', () => this.drawBuffered());
     // The media notification's play/pause button and seek bar (Android).
     on('seeked', () => this.reportMedia());
@@ -265,6 +290,7 @@ export class PlayerScreen extends Screen {
     if (this.seekPreview) this.seekPreview.load();
 
     this.sources = buildSources(s, getSettings());
+    this.failures = [];
     if (!this.sources.length) {
       this.fail('Stash offers no stream for this scene.');
       return;
@@ -339,22 +365,44 @@ export class PlayerScreen extends Screen {
 
     clearTimeout(this.startTimer);
     this.startTimer = setTimeout(() => {
-      if (v.readyState < 2) this.onError();
+      if (v.readyState < 2) this.onError(`nothing to show after ${START_TIMEOUT_MS / 1000} s`);
     }, START_TIMEOUT_MS);
   }
 
-  /** Falls back to the next source, keeping the position. */
-  onError() {
+  /**
+   * Falls back to the next source, keeping the position.
+   * @param {string} reason  why the current source failed (shown if none plays)
+   */
+  onError(reason) {
     clearTimeout(this.startTimer);
-    if (this.destroyed) return;
+    if (this.destroyed || !this.source) return;
+    this.failures.push({ label: this.source.label, reason });
     const pos = this.position();
     if (this.sourceIndex + 1 < this.sources.length) {
       const next = this.sources[this.sourceIndex + 1];
-      toast(`${this.source.label} didn't play. Trying ${next.label}.`);
+      toast(`${this.source.label} didn't play (${reason}). Trying ${next.label}.`);
       this.play(this.sourceIndex + 1, pos);
     } else {
-      this.fail(`This video could not be played on this ${deviceNoun()}. Try a transcode under Source, or check Stash’s transcoding settings.`);
+      this.fail(this.failureText());
     }
+  }
+
+  /**
+   * The message when no source played: what was tried and why each failed,
+   * and the file's format, so the cause can be told apart (a format this
+   * device can't decode, a transcode Stash couldn't start, the network).
+   * @returns {string}
+   */
+  failureText() {
+    const file = this.scene && this.scene.files && this.scene.files[0];
+    const format = file
+      ? [file.format, file.video_codec, file.audio_codec].filter(Boolean).join(', ')
+      : '';
+    const tried = this.failures.map((f) => `${f.label}: ${f.reason}`).join('\n');
+    return `This video could not be played on this ${deviceNoun()}.`
+      + (format ? `\nFile: ${format}` : '')
+      + (tried ? `\n\n${tried}` : '')
+      + '\n\nTry another source under Source, or check Stash’s transcoding settings.';
   }
 
   fail(text) {
@@ -375,6 +423,7 @@ export class PlayerScreen extends Screen {
     const chosen = list.find((s) => s.url === url);
     // Put the chosen source first and keep the others as fallbacks.
     this.sources = [chosen].concat(this.sources.filter((s) => s.url !== url));
+    this.failures = [];
     this.play(0, this.position());
   }
 
