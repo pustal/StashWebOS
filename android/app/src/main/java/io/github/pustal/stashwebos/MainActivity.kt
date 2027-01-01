@@ -5,6 +5,7 @@ import android.content.Intent
 import android.app.UiModeManager
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
@@ -60,6 +61,10 @@ class MainActivity : ComponentActivity() {
     lateinit var media: MediaNotifier
         private set
 
+    /** Plays scenes natively, under the page (see [NativeVideo]). */
+    lateinit var video: NativeVideo
+        private set
+
     /** The app is a picture-in-picture window (so onStop means it was closed). */
     private var pipShown = false
 
@@ -78,7 +83,10 @@ class MainActivity : ComponentActivity() {
             .build()
 
         webView = WebView(this).apply {
-            setBackgroundColor(BACKGROUND)
+            // Transparent, so the native video under it shows through where
+            // the page draws nothing (its player screen); every other screen
+            // paints its own background.
+            setBackgroundColor(Color.TRANSPARENT)
             isFocusable = true
             isFocusableInTouchMode = true
             settings.javaScriptEnabled = true
@@ -99,11 +107,13 @@ class MainActivity : ComponentActivity() {
         pip = PipController(this)
         pip.register()
         media = MediaNotifier(this)
+        video = NativeVideo(this) { script -> sendToPage(script) }
 
         // The page fills the screen, but stays clear of a camera cut-out
         // (Android 15 and newer draw every app edge to edge).
         val root = FrameLayout(this).apply {
             setBackgroundColor(BACKGROUND)
+            addView(video.view, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
             addView(webView, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -239,10 +249,14 @@ class MainActivity : ComponentActivity() {
                 // The small window was closed: stop the sound as well.
                 pipShown = false
                 media.command("pause")
+                video.pause()
                 webView.onPause()
             }
             media.keepsRunning() -> Unit // goes on; the notification and lock screen control it
             else -> {
+                // The page pauses too (it sees the app hidden), but its
+                // scripts may already be stopped: pause the video here.
+                video.pause()
                 webView.onPause()
                 media.hide()
             }
@@ -264,23 +278,19 @@ class MainActivity : ComponentActivity() {
         if (current() === this) running = null
         pip.unregister()
         media.release()
+        video.stop()
         webView.removeJavascriptInterface("AndroidHost")
         webView.destroy()
         super.onDestroy()
     }
 
     /**
-     * Serves the bundled app and the player's media (see [MediaProxy]), and
-     * sends links to other sites to the browser instead of opening them
-     * inside the app.
+     * Serves the bundled app, and sends links to other sites to the
+     * browser instead of opening them inside the app.
      */
     private inner class AppWebViewClient(private val assets: WebViewAssetLoader) : WebViewClient() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-            if (MediaProxy.handles(request, APP_HOST)) {
-                MediaProxy.serve(request)
-            } else {
-                assets.shouldInterceptRequest(request.url)
-            }
+            assets.shouldInterceptRequest(request.url)
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (request.url.host == APP_HOST) return false

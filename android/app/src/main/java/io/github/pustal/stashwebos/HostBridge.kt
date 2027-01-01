@@ -93,4 +93,51 @@ class HostBridge(private val activity: MainActivity) {
     fun installUpdate(apkUrl: String, version: String) {
         activity.runOnUiThread { activity.updater.install(apkUrl, version) }
     }
+
+    // -----------------------------------------------------------------------
+    // Native video (NativeVideo; src/player/nativeVideo.js)
+    // -----------------------------------------------------------------------
+
+    /** The page can play through [NativeVideo] (the stand-in checks for this). */
+    @JavascriptInterface
+    fun hasNativeVideo(): Boolean = true
+
+    /** Loads a stream address and plays it from [startMs]. */
+    @JavascriptInterface
+    fun videoLoad(url: String, startMs: Double) {
+        activity.runOnUiThread { activity.video.load(url, startMs.toLong()) }
+    }
+
+    @JavascriptInterface
+    fun videoPlay() {
+        activity.runOnUiThread { activity.video.play() }
+    }
+
+    @JavascriptInterface
+    fun videoPause() {
+        activity.runOnUiThread { activity.video.pause() }
+    }
+
+    /** Seeks to [positionMs] from the start of the loaded stream. */
+    @JavascriptInterface
+    fun videoSeek(positionMs: Double) {
+        activity.runOnUiThread { activity.video.seek(positionMs.toLong()) }
+    }
+
+    @JavascriptInterface
+    fun videoRate(rate: Double) {
+        activity.runOnUiThread { activity.video.setRate(rate.toFloat()) }
+    }
+
+    /** Shows these WebVTT subtitles, or none when blank. */
+    @JavascriptInterface
+    fun videoSubtitles(vtt: String) {
+        activity.runOnUiThread { activity.video.setSubtitles(vtt) }
+    }
+
+    /** Stops and hides the native video (the player screen closed). */
+    @JavascriptInterface
+    fun videoStop() {
+        activity.runOnUiThread { activity.video.stop() }
+    }
 }

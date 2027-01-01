@@ -13,6 +13,7 @@
  * and HLS can't be counted on in a plain <video> element, so the fallback is
  * the MP4 transcode, with HLS last.
  */
+import { hasNativeVideo } from './nativeVideo.js';
 import { isAndroidHost } from '../host.js';
 
 /** Codecs the TV's hardware decoder handles (lower-case Stash/ffprobe names). */
@@ -123,8 +124,14 @@ export function buildSources(scene, settings) {
 
   const file = scene.files && scene.files[0];
   let order;
-  if (isAndroidHost()) {
-    // The MP4 transcode before HLS (see the module comment).
+  if (hasNativeVideo()) {
+    // Android's native player (ExoPlayer) reads MP4, MKV, WebM and HLS and
+    // decodes with the device's hardware: try the file itself first, then
+    // HLS, which it plays well; the progressive MP4 transcode last.
+    if (settings.playbackMode === 'transcode') order = [hls, mp4, direct];
+    else order = [direct, hls, mp4];
+  } else if (isAndroidHost()) {
+    // The WebView's own player: the MP4 transcode before HLS (see the module comment).
     if (settings.playbackMode === 'transcode') order = [mp4, hls, direct];
     else if (settings.playbackMode === 'direct') order = [direct, mp4, hls];
     else order = canPlayDirectHere(file) ? [direct, mp4, hls] : [mp4, direct, hls];

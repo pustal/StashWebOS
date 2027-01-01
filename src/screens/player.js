@@ -35,6 +35,7 @@
  * cleared; play count goes up once per viewing after Stash's
  * "minimum play percent" (at least 5 s).
  */
+import { createNativeVideo, hasNativeVideo } from '../player/nativeVideo.js';
 import { Screen } from '../ui/router.js';
 import { h, icon } from '../util/dom.js';
 import { focus, getFocused } from '../nav/focus.js';
@@ -51,7 +52,7 @@ import {
   addMarker, editMarker, markerName, markerTime,
 } from '../ui/markerEditor.js';
 import {
-  canPip, deviceNoun, enterPip, isAndroidHost, mediaUrl, onMediaCommand, onPipChange, reportPlayback,
+  canPip, deviceNoun, enterPip, isAndroidHost, onMediaCommand, onPipChange, reportPlayback,
   startMediaSession, stopMediaSession, updateMediaSession,
 } from '../host.js';
 
@@ -154,7 +155,14 @@ export class PlayerScreen extends Screen {
   // -------------------------------------------------------------------------
 
   build() {
-    this.video = h('video', { class: 'player-video', preload: 'auto', playsinline: true });
+    // On Android the picture comes from the native player under the page
+    // (player/nativeVideo.js); elsewhere from the page's own <video>.
+    this.native = hasNativeVideo();
+    this.video = this.native
+      ? createNativeVideo('player-video')
+      : h('video', { class: 'player-video', preload: 'auto', playsinline: true });
+    // The page's backgrounds must let the native video show through.
+    if (this.native) document.documentElement.classList.add('native-video-on');
     this.spinner = h('div', { class: 'player-spinner' });
     this.message = h('div', { class: 'player-message' });
 
@@ -325,6 +333,7 @@ export class PlayerScreen extends Screen {
     this.video.pause();
     this.video.removeAttribute('src');
     try { this.video.load(); } catch (e) { /* ignore */ }
+    if (this.native) document.documentElement.classList.remove('native-video-on');
     if (this.seekPreview) this.seekPreview.destroy();
     if (this.subtitleUrl) URL.revokeObjectURL(this.subtitleUrl);
     super.destroy();
@@ -351,8 +360,7 @@ export class PlayerScreen extends Screen {
     clearTimeout(this.verifyTimer);
 
     const v = this.video;
-    // Android loads it through the wrapper (see mediaUrl in host.js).
-    v.src = mediaUrl(withStart(this.source, at));
+    v.src = withStart(this.source, at);
     if (this.source.type !== 'progressive' && at > 0) {
       const seekWhenReady = () => {
         v.removeEventListener('loadedmetadata', seekWhenReady);
@@ -649,7 +657,7 @@ export class PlayerScreen extends Screen {
       // Progressive transcodes restart at `offset`: shift cues to match.
       if (this.offset) text = shiftVtt(text, -this.offset);
       this.subtitleUrl = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }));
-      const track = h('track', { kind: 'subtitles', srclang: caption.language_code, src: mediaUrl(this.subtitleUrl), default: true });
+      const track = h('track', { kind: 'subtitles', srclang: caption.language_code, src: this.subtitleUrl, default: true });
       this.video.appendChild(track);
       if (this.video.textTracks[0]) this.video.textTracks[0].mode = 'showing';
     } catch (err) {

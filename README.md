@@ -140,7 +140,7 @@ Since 1.3.0 the app's ID is `io.github.pustal.stashwebos` (it was `org.stashwebo
 
 ## Android
 
-The Android app (`android/`) is a small wrapper: one full-screen WebView showing the same web app, so every feature above comes along. It shows up in the Android TV and Google TV launchers (with a banner) and among a phone's apps, and needs Android 6.0 or newer.
+The Android app (`android/`) is a small wrapper: one full-screen WebView showing the same web app, so every feature above comes along, over a native video player for the scenes. It shows up in the Android TV and Google TV launchers (with a banner) and among a phone's apps, and needs Android 6.0 or newer.
 
 - **Remote**: the TV layout and the D-pad and OK work as on webOS (on Android TV the app always uses the TV layout, whatever screen size the TV reports). Back, the media keys (play, pause, fast-forward, rewind, previous and next in the play queue), Channel Up/Down and the colour keys, where a remote has them, are passed to the app as their webOS equivalents.
 - **Phones and tablets**: a phone layout, in portrait and landscape: a tab bar along the bottom (swipe it sideways for the sections that don't fit), readable text, two or three cards per row, and pages that scroll. The screen turns with the device (unless rotation is locked). Tap to open, swipe up and down to scroll, and swipe rows of cards sideways. The Back gesture or button goes back a screen.
@@ -148,8 +148,8 @@ The Android app (`android/`) is a small wrapper: one full-screen WebView showing
 - **Picture-in-picture**: **Small window** in the player (or going Home while a scene plays) shrinks it to a window over other apps, with a play/pause button. Needs Android 8 or newer.
 - **Media controls**: while a scene is open, a notification (and the lock screen) shows it with back, play/pause, forward, previous and next in the play queue, and a seek bar on Android 13 and newer. Headset and Bluetooth buttons work too. With Settings → **Keep playing in the background** on, the sound goes on when you leave the app or lock the screen; otherwise leaving pauses the scene.
 - **Signing in with a username and password** works as on the TV: the wrapper does what the webOS service does (`StashLogin.kt`), and only the API key is saved.
-- **Plain `http://` servers** work: a home Stash server usually has no HTTPS, so the wrapper allows unencrypted connections (`res/xml/network_security_config.xml`) and lets the bundled page load from them.
-- **Playback**: the WebView plays fewer formats than a TV's hardware decoder, so *Auto* plays a file directly only when the WebView says it can (MP4, WebM or MOV with H.264, HEVC, VP9 or AV1, depending on the device), and otherwise asks Stash for an MP4 transcode. HLS is the last resort.
+- **Plain `http://` servers** work: a home Stash server usually has no HTTPS, so the wrapper allows unencrypted connections (`res/xml/network_security_config.xml`).
+- **Playback** uses a native player (Media3 ExoPlayer, as other Android Stash clients do) drawn under the page, with the app's own controls on top. It plays MP4, MKV, WebM and HLS with the device's hardware decoders (H.264, HEVC, VP9, AV1 where the device has them), so *Auto* plays the file itself and falls back to Stash's HLS transcode, then the MP4 one. (The WebView's own player couldn't reach a server at a home address and plays fewer formats.)
 - **Updates**: Settings → Updates → **Check for updates** looks for a newer release on GitHub and installs it when you agree (Android asks to confirm, and the first time to allow Stash to install apps). With **Check when the app starts** on, this happens by itself once a day; only a new version is shown.
 - The screen stays on while a scene plays, and links (GitHub, Ko-fi) open in the device's browser when it has one.
 
@@ -226,7 +226,7 @@ scripts/serve.mjs     local static server for development
 scripts/tv.mjs        install / launch / inspect on the TV (reads appinfo.json)
 scripts/manifest.mjs  Homebrew Channel manifest for the built package (run by npm run package)
 scripts/make-icons.py webOS icons and splash, Android launcher icons and TV banner (npm run icons)
-android/              Android wrapper (Kotlin): WebView, keys, sign-in, media notification, PiP, updates
+android/              Android wrapper (Kotlin): WebView, native player (ExoPlayer), keys, sign-in, media notification, PiP, updates
 homebrew/             the entry submitted to the Homebrew Channel's repository
 services/login/       webOS JS service: username/password → API key (Node.js, runs on the TV)
 src/
@@ -245,6 +245,7 @@ src/
   cache/imageCache.js bounded thumbnail cache (see above)
   nav/focus.js        spatial navigation for the D-pad and Magic Remote
   nav/touch.js        swiping rows of cards on a touch screen (Android)
+  player/nativeVideo.js  stand-in <video> for the Android native player
   player/sources.js   choosing direct play vs transcode and fallbacks
   player/seekPreview.js  sprite-sheet seek thumbnails
   ui/                 router, sidebar, rows, grids, tabbed collections, Play all / Shuffle queues (playQueue.js),

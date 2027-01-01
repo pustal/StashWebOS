@@ -2280,3 +2280,23 @@ body.pip .screen-player {
     display: none;
   }
 }
+
+/* ------------------------------------------------------------------------ */
+/* Android: native video (1.4)                                               */
+/* ------------------------------------------------------------------------ */
+/*
+ * On Android the scene plays in a native player drawn under the page
+ * (player/nativeVideo.js). While the player screen is open, html gets
+ * .native-video-on and everything between the page and that player is
+ * transparent, so only the controls and overlays are drawn on top of it.
+ */
+html.native-video-on,
+html.native-video-on body,
+html.native-video-on .screen-player {
+  background: transparent;
+}
+/* The stand-in element only keeps the <video>'s place; it draws nothing. */
+.player-video.native-video {
+  background: transparent;
+  pointer-events: none;
+}

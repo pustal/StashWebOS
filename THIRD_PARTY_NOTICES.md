@@ -20,6 +20,7 @@ Google (The Android Open Source Project), and Kotlin's standard library, all und
 | [androidx.activity](https://developer.android.com/jetpack/androidx/releases/activity) | The app's screen, and the Back button and gesture |
 | [androidx.core](https://developer.android.com/jetpack/androidx/releases/core) | Full screen, links |
 | [androidx.media](https://developer.android.com/jetpack/androidx/releases/media) | The media notification and lock-screen controls |
+| [androidx.media3](https://developer.android.com/jetpack/androidx/releases/media3) (ExoPlayer, HLS, UI) | Plays the scenes |
 | [androidx.webkit](https://developer.android.com/jetpack/androidx/releases/webkit) | Serves the bundled web app to the WebView |
 | [Kotlin standard library](https://github.com/JetBrains/kotlin) by JetBrains | The wrapper is written in Kotlin |
 

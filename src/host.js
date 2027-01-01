@@ -18,6 +18,7 @@
  *
  * Ported from PeerTube for webOS (src/host.ts), which grew out of this app.
  */
+import { nativeVideoEvent } from './player/nativeVideo.js';
 import { updateCallbacks } from './updates.js';
 
 /**
@@ -96,26 +97,6 @@ export function openInHostBrowser(url) {
   if (!isAndroidHost()) return false;
   window.AndroidHost.openUrl(url);
   return true;
-}
-
-// ---------------------------------------------------------------------------
-// Media
-// ---------------------------------------------------------------------------
-
-/** Where the Android wrapper serves proxied media (MediaProxy.kt). */
-const MEDIA_PROXY = 'https://appassets.androidplatform.net/media?u=';
-
-/**
- * The address the player should load `url` from. On Android the wrapper
- * fetches the video itself and hands it to the WebView as a file of the app's
- * own origin, because the WebView doesn't send `<video>` requests from the
- * app's https page to a server at a private address (see MediaProxy.kt).
- * Elsewhere the address is used as it is.
- * @param {string} url
- * @returns {string}
- */
-export function mediaUrl(url) {
-  return isAndroidHost() ? MEDIA_PROXY + encodeURIComponent(url) : url;
 }
 
 // ---------------------------------------------------------------------------
@@ -257,6 +238,12 @@ export function listenToHost() {
     media: (command, value) => {
       if (mediaHandler) mediaHandler(command, value);
     },
+    /**
+     * A media event from the native player (see player/nativeVideo.js).
+     * @param {string} event
+     * @param {import('./player/nativeVideo.js').NativeState} state
+     */
+    video: (event, state) => nativeVideoEvent(event, state),
     /** @param {boolean} inPip */
     pipChanged: (inPip) => {
       // The small window shows only the video (see .pip in app.css).

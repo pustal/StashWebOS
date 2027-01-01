@@ -89,6 +89,11 @@ dependencies {
     implementation("androidx.core:core-ktx:1.17.0") // 1.18+ needs Android Gradle plugin 9
     // Serves the bundled web app from an https:// address (see MainActivity).
     implementation("androidx.webkit:webkit:1.14.0") // 1.15+ needs Android 7 (minSdk 24)
+    // Plays scenes natively under the page (NativeVideo.kt): progressive
+    // files and HLS transcodes, the surface and subtitles.
+    implementation("androidx.media3:media3-exoplayer:1.11.2")
+    implementation("androidx.media3:media3-exoplayer-hls:1.11.2")
+    implementation("androidx.media3:media3-ui:1.11.2")
 }
 
 // The release APK also goes to ../out, next to the webOS .ipk:
