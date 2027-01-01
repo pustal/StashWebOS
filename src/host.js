@@ -99,6 +99,26 @@ export function openInHostBrowser(url) {
 }
 
 // ---------------------------------------------------------------------------
+// Media
+// ---------------------------------------------------------------------------
+
+/** Where the Android wrapper serves proxied media (MediaProxy.kt). */
+const MEDIA_PROXY = 'https://appassets.androidplatform.net/media?u=';
+
+/**
+ * The address the player should load `url` from. On Android the wrapper
+ * fetches the video itself and hands it to the WebView as a file of the app's
+ * own origin, because the WebView doesn't send `<video>` requests from the
+ * app's https page to a server at a private address (see MediaProxy.kt).
+ * Elsewhere the address is used as it is.
+ * @param {string} url
+ * @returns {string}
+ */
+export function mediaUrl(url) {
+  return isAndroidHost() ? MEDIA_PROXY + encodeURIComponent(url) : url;
+}
+
+// ---------------------------------------------------------------------------
 // Sign-in (see api/login.js)
 // ---------------------------------------------------------------------------
 

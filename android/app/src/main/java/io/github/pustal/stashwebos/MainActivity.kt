@@ -270,12 +270,17 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Serves the bundled app, and sends links to other sites to the
-     * browser instead of opening them inside the app.
+     * Serves the bundled app and the player's media (see [MediaProxy]), and
+     * sends links to other sites to the browser instead of opening them
+     * inside the app.
      */
     private inner class AppWebViewClient(private val assets: WebViewAssetLoader) : WebViewClient() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-            assets.shouldInterceptRequest(request.url)
+            if (MediaProxy.handles(request, APP_HOST)) {
+                MediaProxy.serve(request)
+            } else {
+                assets.shouldInterceptRequest(request.url)
+            }
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (request.url.host == APP_HOST) return false
